@@ -10,7 +10,8 @@ export function createScene() {
     // 2. Camera
     const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
     // Position high up and slightly back for a top-down angled view
-    camera.position.set(0, 40, 20); 
+    // Moved to the opposite side (-Z) as requested
+    camera.position.set(0, 40, -20); 
     camera.lookAt(0, 0, 0);
 
     // 3. Renderer
@@ -27,7 +28,8 @@ export function createScene() {
 
     // Spotlight to dramatize the platform (acting like a skylight)
     const spotLight = new THREE.SpotLight(0xffffff, 2000);
-    spotLight.position.set(10, 50, 10);
+    // Adjusted spotlight position to match new camera side
+    spotLight.position.set(10, 50, -10);
     spotLight.angle = Math.PI / 4;
     spotLight.penumbra = 0.5;
     spotLight.decay = 2;

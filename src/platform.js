@@ -7,8 +7,10 @@ export function createPlatform() {
     const glassTexture = textureLoader.load('/image.png');
     glassTexture.colorSpace = THREE.SRGBColorSpace;
     
-    // Handle texture UV mapping for the cylinder cap
-    // By default, UVs on cylinder caps are centered, which is perfect for this.
+    // Ensure the texture fits the circular cap properly
+    glassTexture.center.set(0.5, 0.5);
+    glassTexture.rotation = Math.PI; // Rotate 180 degrees to align with new camera view
+    glassTexture.repeat.set(1, 1);
     
     // Geometry: RadiusTop, RadiusBottom, Height, RadialSegments
     // Large, flat cylinder
@@ -46,8 +48,8 @@ export function createPlatform() {
     const platform = new THREE.Mesh(geometry, materialArray);
     platform.receiveShadow = true;
     
-    // Rotate slightly so the texture orientation aligns nicely if needed
-    platform.rotation.y = -Math.PI / 2; 
+    // Rotation removed to allow texture rotation to handle alignment
+    // platform.rotation.y = -Math.PI / 2; 
 
     return platform;
 }
