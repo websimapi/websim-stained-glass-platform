@@ -14,7 +14,12 @@ const platform = createPlatform();
 scene.add(platform);
 
 // Character
-const character = new CharacterController(scene, camera, controls);
+let character;
+try {
+    character = new CharacterController(scene, camera, controls);
+} catch (err) {
+    console.error("Error initializing character:", err);
+}
 
 // Animation Loop
 const clock = new THREE.Clock();
@@ -25,7 +30,7 @@ function animate() {
     const delta = clock.getDelta();
 
     // Update character logic
-    character.update(delta);
+    if (character) character.update(delta);
 
     // platform.rotation.y += 0.05 * delta; // Disabled rotation to focus on character
 

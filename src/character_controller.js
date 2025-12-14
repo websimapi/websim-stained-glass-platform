@@ -196,10 +196,11 @@ export class CharacterController {
             }
 
             // 4. Load other animations
-            this._loadAnim('/run (2).fbx', 'run');
+            // Use encoded URIs to handle spaces/parentheses in filenames safely
+            this._loadAnim('/run%20(2).fbx', 'run');
             this._loadAnim('/walk.fbx', 'walk');
-            this._loadAnim('/inplace_jump (2).fbx', 'inplace_jump');
-            this._loadAnim('/run_jump (2).fbx', 'run_jump');
+            this._loadAnim('/inplace_jump%20(2).fbx', 'inplace_jump');
+            this._loadAnim('/run_jump%20(2).fbx', 'run_jump');
             
         }, undefined, (err) => {
             console.error("Error loading FBX:", err);
@@ -216,6 +217,8 @@ export class CharacterController {
                 clip.name = name;
                 this.animations[name] = clip;
             }
+        }, undefined, (err) => {
+            console.warn(`Failed to load animation ${name} from ${url}:`, err);
         });
     }
 
