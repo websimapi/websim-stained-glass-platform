@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createScene } from './scene_setup.js';
 import { createPlatform } from './platform.js';
+import { CharacterController } from './character_controller.js';
 
 // Initialize Scene
 const container = document.getElementById('canvas-container');
@@ -12,6 +13,9 @@ container.appendChild(renderer.domElement);
 const platform = createPlatform();
 scene.add(platform);
 
+// Character
+const character = new CharacterController(scene, camera, controls);
+
 // Animation Loop
 const clock = new THREE.Clock();
 
@@ -20,10 +24,12 @@ function animate() {
 
     const delta = clock.getDelta();
 
-    // Subtle rotation of the platform to show off lighting
-    // platform.rotation.y += 0.05 * delta; 
+    // Update character logic
+    character.update(delta);
 
-    controls.update();
+    // platform.rotation.y += 0.05 * delta; // Disabled rotation to focus on character
+
+    // controls.update(); // handled inside character.update()
     renderer.render(scene, camera);
 }
 

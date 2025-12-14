@@ -47,8 +47,9 @@ export function createScene() {
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
     controls.maxPolarAngle = Math.PI / 2 - 0.1; // Prevent going below the platform
-    controls.minDistance = 10;
-    controls.maxDistance = 100;
+    controls.minDistance = 2;
+    controls.maxDistance = 50;
+    controls.enablePan = false; // Disable panning so right click doesn't drift away from character
 
     return { scene, camera, renderer, controls };
 }
