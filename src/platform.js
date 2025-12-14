@@ -30,15 +30,21 @@ export function createPlatform() {
     });
 
     // 2. Top Material (The Stained Glass Image)
-    const topMaterial = new THREE.MeshStandardMaterial({
+    // Using MeshPhysicalMaterial for realistic glass effects (transmission, refraction, etc.)
+    const topMaterial = new THREE.MeshPhysicalMaterial({
         map: glassTexture,
-        color: 0x000000, // Black background for transparency
-        transparent: true,
-        roughness: 0.2,
+        color: 0xffffff,
         metalness: 0.1,
-        emissive: 0xffffff, // Slight self-illumination to look like glass
+        roughness: 0.05, // Very smooth surface
+        transmission: 1.0, // Fully transmissive (glass)
+        thickness: 0.5, // Volume thickness for refraction
+        ior: 1.5, // Index of Refraction for glass
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        side: THREE.FrontSide,
+        emissive: 0xffffff,
         emissiveMap: glassTexture,
-        emissiveIntensity: 0.2
+        emissiveIntensity: 0.2 // Subtle inner glow to ensure visibility in the dark
     });
 
     // 3. Bottom Material (Black/Dark)
