@@ -9,13 +9,13 @@ export function createPlatform() {
     
     // Ensure the texture fits the circular cap properly
     glassTexture.center.set(0.5, 0.5);
-    glassTexture.rotation = Math.PI; // Rotate 180 degrees to align with new camera view
+    // Removed rotation to align feet with positive Z axis (camera view)
     glassTexture.repeat.set(1, 1);
     
     // Geometry: RadiusTop, RadiusBottom, Height, RadialSegments
     // Large, flat cylinder
-    const radius = 15;
-    const height = 1;
+    const radius = 11;
+    const height = 0.2;
     const segments = 64; 
     const geometry = new THREE.CylinderGeometry(radius, radius, height, segments);
 
@@ -24,7 +24,7 @@ export function createPlatform() {
     
     // 1. Side Material (Dark, metallic structure)
     const sideMaterial = new THREE.MeshStandardMaterial({
-        color: 0x222222,
+        color: 0x000000,
         roughness: 0.3,
         metalness: 0.8
     });
@@ -32,7 +32,8 @@ export function createPlatform() {
     // 2. Top Material (The Stained Glass Image)
     const topMaterial = new THREE.MeshStandardMaterial({
         map: glassTexture,
-        color: 0xffffff,
+        color: 0x000000, // Black background for transparency
+        transparent: true,
         roughness: 0.2,
         metalness: 0.1,
         emissive: 0xffffff, // Slight self-illumination to look like glass
