@@ -24,33 +24,34 @@ export function createPlatform() {
     
     // 1. Side Material (Dark, metallic structure)
     const sideMaterial = new THREE.MeshStandardMaterial({
-        color: 0x000000,
+        color: 0x222222,
         roughness: 0.3,
-        metalness: 0.8
+        metalness: 0.9
     });
 
-    // 2. Top Material (The Stained Glass Image)
-    // Using MeshPhysicalMaterial for realistic glass effects (transmission, refraction, etc.)
-    const topMaterial = new THREE.MeshPhysicalMaterial({
+    // 2. Glass Material (Used for Top and Bottom)
+    const glassMaterial = new THREE.MeshPhysicalMaterial({
         map: glassTexture,
         color: 0xffffff,
-        metalness: 0.1,
-        roughness: 0.05, // Very smooth surface
-        transmission: 1.0, // Fully transmissive (glass)
-        thickness: 0.5, // Volume thickness for refraction
-        ior: 1.5, // Index of Refraction for glass
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.05,
-        side: THREE.FrontSide,
+        
+        // Emissive properties to make it the light source
         emissive: 0xffffff,
         emissiveMap: glassTexture,
-        emissiveIntensity: 0.2 // Subtle inner glow to ensure visibility in the dark
+        emissiveIntensity: 2.0, // High intensity for "glowing" effect
+        
+        // Glass properties
+        roughness: 0.1,   // Smooth glass
+        metalness: 0.0,
+        transmission: 0.6, // Allows seeing through (if there was background)
+        thickness: 0.5,    // Refraction volume
+        ior: 1.5,          // Index of refraction for glass
+        
+        transparent: true,
+        side: THREE.DoubleSide // Visible from inside/underneath
     });
 
-    // 3. Bottom Material (Black/Dark)
-    const bottomMaterial = new THREE.MeshBasicMaterial({ color: 0x000000 });
-
-    const materialArray = [sideMaterial, topMaterial, bottomMaterial];
+    // Apply material: Side gets metal, Top/Bottom get Glass
+    const materialArray = [sideMaterial, glassMaterial, glassMaterial];
 
     const platform = new THREE.Mesh(geometry, materialArray);
     platform.receiveShadow = true;
