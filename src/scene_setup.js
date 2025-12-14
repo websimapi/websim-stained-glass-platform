@@ -10,7 +10,7 @@ export function createScene() {
     // 2. Camera
     const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
     // Position closer for a better view of the character
-    camera.position.set(0, 5, 8); 
+    camera.position.set(0, 3, 5); 
     camera.lookAt(0, 0, 0);
 
     // 3. Renderer

@@ -110,8 +110,7 @@ export class CharacterController {
     _loadAssets() {
         const fbxLoader = new FBXLoader();
         
-        // 1. Load the "Run" FBX as the base model
-        // We assume it contains the mesh. If not, we fallback to OBJ.
+        // 1. Load the "Run" FBX as the base container & animation source
         fbxLoader.load('/run (2).fbx', (fbx) => {
             if (this.placeholder) {
                 this.scene.remove(this.placeholder);
@@ -120,15 +119,17 @@ export class CharacterController {
 
             this.model = fbx;
             this.model.scale.setScalar(this.SCALE);
-            this.model.position.set(0, 0.1, 0); // Start on platform
+            this.model.position.set(0, 0.1, 0); 
             
             this.scene.add(this.model);
 
-            // Enable shadows
+            // Hide any generic mesh inside the FBX so we can show the OBJ
+            // We do this immediately so we don't see the "dummy" character
             this.model.traverse(c => {
                 if (c.isMesh) {
-                    c.castShadow = true;
-                    c.receiveShadow = true;
+                    c.visible = false;
+                    c.castShadow = false;
+                    c.receiveShadow = false;
                 }
             });
 
@@ -142,16 +143,9 @@ export class CharacterController {
                 this.animations['run'] = clip;
             }
 
-            // Check if mesh exists in FBX
-            let hasMesh = false;
-            this.model.traverse(c => { if(c.isMesh) hasMesh = true; });
-
-            if (!hasMesh) {
-                console.warn("FBX contains no mesh, attempting to load OBJ fallback...");
-                this._loadFallbackOBJ();
-            } else {
-                console.log("FBX mesh loaded successfully.");
-            }
+            // Always attempt to load the OBJ character the user requested
+            // This ensures we see the correct model even if the FBX has a dummy mesh
+            this._loadFallbackOBJ();
 
             // Load other animations
             this._loadAnim('/inplace_jump (2).fbx', 'inplace_jump');
@@ -159,7 +153,7 @@ export class CharacterController {
             
         }, undefined, (err) => {
             console.error("Error loading FBX:", err);
-            // Fallback if FBX completely fails
+            // Fallback if FBX fails completely
             if (this.placeholder) {
                  this.scene.remove(this.placeholder);
                  this.placeholder = null;
@@ -182,24 +176,66 @@ export class CharacterController {
     }
 
     _loadFallbackOBJ() {
+        const loadOBJ = (materials) => {
+            const objLoader = new OBJLoader();
+            if (materials) {
+                objLoader.setMaterials(materials);
+            }
+            objLoader.load('/An_Adventurous_Elven_Companion.obj', (obj) => {
+                console.log("OBJ loaded successfully");
+                
+                // Process loaded mesh
+                obj.traverse((child) => {
+                    if (child.isMesh) {
+                        child.castShadow = true;
+                        child.receiveShadow = true;
+                        
+                        // Ensure it's visible even if materials are weird
+                        if (child.material) {
+                            child.material.side = THREE.DoubleSide;
+                        } else {
+                            child.material = new THREE.MeshStandardMaterial({ color: 0xcccccc });
+                        }
+                    }
+                });
+
+                // Auto-scale logic
+                const box = new THREE.Box3().setFromObject(obj);
+                const size = box.getSize(new THREE.Vector3());
+                const parentScale = this.model.scale.y || 1;
+                
+                if (size.y > 0) {
+                    const targetHeight = 1.8; // Target height in meters
+                    const scaleFactor = targetHeight / (size.y * parentScale);
+                    obj.scale.setScalar(scaleFactor);
+                    
+                    // Create a container to easily offset the mesh to feet-level
+                    const container = new THREE.Group();
+                    container.add(obj);
+                    
+                    // Calculate offsets to center the model and align feet to bottom
+                    const offsetY = -box.min.y * scaleFactor;
+                    const offsetX = -((box.min.x + box.max.x) / 2) * scaleFactor;
+                    const offsetZ = -((box.min.z + box.max.z) / 2) * scaleFactor;
+                    
+                    obj.position.set(offsetX, offsetY, offsetZ);
+                    
+                    this.model.add(container);
+                } else {
+                    this.model.add(obj);
+                }
+            }, 
+            undefined, 
+            (err) => console.error("Error loading OBJ:", err));
+        };
+
         const mtlLoader = new MTLLoader();
         mtlLoader.load('/An_Adventurous_Elven_Companion.mtl', (materials) => {
             materials.preload();
-            const objLoader = new OBJLoader();
-            objLoader.setMaterials(materials);
-            objLoader.load('/An_Adventurous_Elven_Companion.obj', (obj) => {
-                // Auto-scale OBJ to be roughly 1.8m tall
-                const box = new THREE.Box3().setFromObject(obj);
-                const size = box.getSize(new THREE.Vector3());
-                if (size.y > 0) {
-                    const targetHeight = 1.8;
-                    // Compensate for parent scale
-                    const parentScale = this.model.scale.y; 
-                    const scaleFactor = (targetHeight / size.y) / parentScale;
-                    obj.scale.setScalar(scaleFactor);
-                }
-                this.model.add(obj); 
-            });
+            loadOBJ(materials);
+        }, undefined, (err) => {
+            console.warn("MTL failed to load, loading OBJ with default material", err);
+            loadOBJ(null);
         });
     }
 
