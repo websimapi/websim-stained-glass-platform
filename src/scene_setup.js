@@ -9,9 +9,8 @@ export function createScene() {
 
     // 2. Camera
     const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-    // Position high up and slightly back for a top-down angled view
-    // Moved to positive Z to view "from the feet"
-    camera.position.set(0, 40, 25); 
+    // Position closer for a better view of the character
+    camera.position.set(0, 5, 8); 
     camera.lookAt(0, 0, 0);
 
     // 3. Renderer
@@ -48,7 +47,7 @@ export function createScene() {
     controls.dampingFactor = 0.05;
     controls.maxPolarAngle = Math.PI / 2 - 0.1; // Prevent going below the platform
     controls.minDistance = 2;
-    controls.maxDistance = 50;
+    controls.maxDistance = 20;
     controls.enablePan = false; // Disable panning so right click doesn't drift away from character
 
     return { scene, camera, renderer, controls };

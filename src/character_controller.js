@@ -41,8 +41,18 @@ export class CharacterController {
         // Scale factor - Mixamo FBXs are usually in cm, so 0.01 converts to meters
         this.SCALE = 0.015; 
 
+        this._createPlaceholder();
         this._initInput();
         this._loadAssets();
+    }
+
+    _createPlaceholder() {
+        // Temporary visible mesh until model loads
+        const geometry = new THREE.CapsuleGeometry(0.4, 1.8, 4, 8);
+        const material = new THREE.MeshStandardMaterial({ color: 0xff0000, wireframe: true });
+        this.placeholder = new THREE.Mesh(geometry, material);
+        this.placeholder.position.set(0, 0.9, 0);
+        this.scene.add(this.placeholder);
     }
 
     _initInput() {
@@ -103,6 +113,11 @@ export class CharacterController {
         // 1. Load the "Run" FBX as the base model
         // We assume it contains the mesh. If not, we fallback to OBJ.
         fbxLoader.load('/run (2).fbx', (fbx) => {
+            if (this.placeholder) {
+                this.scene.remove(this.placeholder);
+                this.placeholder = null;
+            }
+
             this.model = fbx;
             this.model.scale.setScalar(this.SCALE);
             this.model.position.set(0, 0.1, 0); // Start on platform
@@ -142,7 +157,17 @@ export class CharacterController {
             this._loadAnim('/inplace_jump (2).fbx', 'inplace_jump');
             this._loadAnim('/run_jump (2).fbx', 'run_jump');
             
-        }, undefined, (err) => console.error("Error loading FBX:", err));
+        }, undefined, (err) => {
+            console.error("Error loading FBX:", err);
+            // Fallback if FBX completely fails
+            if (this.placeholder) {
+                 this.scene.remove(this.placeholder);
+                 this.placeholder = null;
+            }
+            this.model = new THREE.Group();
+            this.scene.add(this.model);
+            this._loadFallbackOBJ();
+        });
     }
 
     _loadAnim(url, name) {
@@ -163,16 +188,24 @@ export class CharacterController {
             const objLoader = new OBJLoader();
             objLoader.setMaterials(materials);
             objLoader.load('/An_Adventurous_Elven_Companion.obj', (obj) => {
-                // Attach OBJ to the FBX root or just the model container
-                // Note: It won't animate with bones, but it will move with the controller
-                obj.scale.setScalar(1.0); // Adjust as needed
+                // Auto-scale OBJ to be roughly 1.8m tall
+                const box = new THREE.Box3().setFromObject(obj);
+                const size = box.getSize(new THREE.Vector3());
+                if (size.y > 0) {
+                    const targetHeight = 1.8;
+                    // Compensate for parent scale
+                    const parentScale = this.model.scale.y; 
+                    const scaleFactor = (targetHeight / size.y) / parentScale;
+                    obj.scale.setScalar(scaleFactor);
+                }
                 this.model.add(obj); 
             });
         });
     }
 
     update(delta) {
-        if (!this.model || !this.mixer) return;
+        const activeObject = this.model || this.placeholder;
+        if (!activeObject) return;
 
         // 1. Movement Logic
         const camForward = new THREE.Vector3();
@@ -198,20 +231,20 @@ export class CharacterController {
             // Rotate character
             const targetRotation = Math.atan2(moveVec.x, moveVec.z);
             const targetQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), targetRotation);
-            this.model.quaternion.slerp(targetQuat, 10 * delta);
+            activeObject.quaternion.slerp(targetQuat, 10 * delta);
             
             // Move character
-            this.model.position.addScaledVector(moveVec, currentSpeed * delta);
+            activeObject.position.addScaledVector(moveVec, currentSpeed * delta);
         }
 
         // 2. Gravity & Floor
         if (!this.state.onGround) {
             this.state.velocity.y += this.GRAVITY * delta;
-            this.model.position.y += this.state.velocity.y * delta;
+            activeObject.position.y += this.state.velocity.y * delta;
             
             // Platform collision (Ground at y=0.1)
-            if (this.model.position.y <= 0.1) {
-                this.model.position.y = 0.1;
+            if (activeObject.position.y <= 0.1) {
+                activeObject.position.y = 0.1;
                 this.state.onGround = true;
                 this.state.velocity.y = 0;
                 
@@ -219,45 +252,47 @@ export class CharacterController {
                 // The loop below handles returning to run/idle
             }
         } else {
-             this.model.position.y = 0.1;
+             activeObject.position.y = 0.1;
         }
 
         // 3. Animation State
-        // Priority: Jump > Run/Walk > Idle
-        
-        // We check if a jump action is currently playing
-        const jumpAction = this.animations['inplace_jump'] ? this.mixer.clipAction(this.animations['inplace_jump']) : null;
-        const runJumpAction = this.animations['run_jump'] ? this.mixer.clipAction(this.animations['run_jump']) : null;
-        
-        const isJumping = (jumpAction && jumpAction.isRunning()) || (runJumpAction && runJumpAction.isRunning());
+        if (this.mixer) {
+            // Priority: Jump > Run/Walk > Idle
+            
+            // We check if a jump action is currently playing
+            const jumpAction = this.animations['inplace_jump'] ? this.mixer.clipAction(this.animations['inplace_jump']) : null;
+            const runJumpAction = this.animations['run_jump'] ? this.mixer.clipAction(this.animations['run_jump']) : null;
+            
+            const isJumping = (jumpAction && jumpAction.isRunning()) || (runJumpAction && runJumpAction.isRunning());
 
-        if (!isJumping && this.state.onGround) {
-            if (isMoving) {
-                const runClip = this.animations['run'];
-                if (runClip) {
-                    const action = this.mixer.clipAction(runClip);
-                    if (this.currentAction !== action) {
-                        if (this.currentAction) this.currentAction.fadeOut(this.FADE_DURATION);
-                        this.currentAction = action;
-                        action.reset().fadeIn(this.FADE_DURATION).play();
+            if (!isJumping && this.state.onGround) {
+                if (isMoving) {
+                    const runClip = this.animations['run'];
+                    if (runClip) {
+                        const action = this.mixer.clipAction(runClip);
+                        if (this.currentAction !== action) {
+                            if (this.currentAction) this.currentAction.fadeOut(this.FADE_DURATION);
+                            this.currentAction = action;
+                            action.reset().fadeIn(this.FADE_DURATION).play();
+                        }
+                        // Adjust speed based on Walk/Run input
+                        action.timeScale = this.input.shift ? 1.0 : 0.5;
                     }
-                    // Adjust speed based on Walk/Run input
-                    action.timeScale = this.input.shift ? 1.0 : 0.5;
-                }
-            } else {
-                // Idle
-                if (this.currentAction) {
-                    this.currentAction.fadeOut(this.FADE_DURATION);
-                    this.currentAction = null;
+                } else {
+                    // Idle
+                    if (this.currentAction) {
+                        this.currentAction.fadeOut(this.FADE_DURATION);
+                        this.currentAction = null;
+                    }
                 }
             }
-        }
 
-        this.mixer.update(delta);
+            this.mixer.update(delta);
+        }
 
         // 4. Update Camera Target
         // Follow the player smoothly
-        const targetPos = this.model.position.clone();
+        const targetPos = activeObject.position.clone();
         targetPos.y += 1.5; // Look at chest/head level
         this.controls.target.lerp(targetPos, 0.1);
         this.controls.update();
