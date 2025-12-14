@@ -1,0 +1,54 @@
+import * as THREE from 'three';
+
+export function createPlatform() {
+    const textureLoader = new THREE.TextureLoader();
+    
+    // Load the read-only asset
+    const glassTexture = textureLoader.load('/image.png');
+    glassTexture.colorSpace = THREE.SRGBColorSpace;
+    
+    // Handle texture UV mapping for the cylinder cap
+    // By default, UVs on cylinder caps are centered, which is perfect for this.
+    
+    // Geometry: RadiusTop, RadiusBottom, Height, RadialSegments
+    // Large, flat cylinder
+    const radius = 15;
+    const height = 1;
+    const segments = 64; 
+    const geometry = new THREE.CylinderGeometry(radius, radius, height, segments);
+
+    // Materials
+    // CylinderGeometry accepts an array of materials: [side, top, bottom]
+    
+    // 1. Side Material (Dark, metallic structure)
+    const sideMaterial = new THREE.MeshStandardMaterial({
+        color: 0x222222,
+        roughness: 0.3,
+        metalness: 0.8
+    });
+
+    // 2. Top Material (The Stained Glass Image)
+    const topMaterial = new THREE.MeshStandardMaterial({
+        map: glassTexture,
+        color: 0xffffff,
+        roughness: 0.2,
+        metalness: 0.1,
+        emissive: 0xffffff, // Slight self-illumination to look like glass
+        emissiveMap: glassTexture,
+        emissiveIntensity: 0.2
+    });
+
+    // 3. Bottom Material (Black/Dark)
+    const bottomMaterial = new THREE.MeshBasicMaterial({ color: 0x000000 });
+
+    const materialArray = [sideMaterial, topMaterial, bottomMaterial];
+
+    const platform = new THREE.Mesh(geometry, materialArray);
+    platform.receiveShadow = true;
+    
+    // Rotate slightly so the texture orientation aligns nicely if needed
+    platform.rotation.y = -Math.PI / 2; 
+
+    return platform;
+}
+
