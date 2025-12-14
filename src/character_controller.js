@@ -37,8 +37,8 @@ export class CharacterController {
         this.GRAVITY = -20.0;
         this.FADE_DURATION = 0.2;
         
-        // Scale factor - Mixamo FBXs are usually in cm, so 0.01 converts to meters
-        this.SCALE = 0.015; 
+        // Scale will be calculated dynamically
+        this.SCALE = 1.0; 
 
         this._createPlaceholder();
         this._initInput();
@@ -116,34 +116,69 @@ export class CharacterController {
             }
 
             this.model = fbx;
+            
+            // Auto-scaling logic
+            const bbox = new THREE.Box3().setFromObject(this.model);
+            const size = new THREE.Vector3();
+            bbox.getSize(size);
+            
+            // Target height ~1.8m
+            const currentHeight = size.y;
+            if (currentHeight > 0) {
+                const targetHeight = 1.8;
+                this.SCALE = targetHeight / currentHeight;
+            } else {
+                this.SCALE = 1.0; // Fallback
+            }
+            
             this.model.scale.setScalar(this.SCALE);
-            this.model.position.set(0, 0.1, 0); 
+            this.model.position.set(0, 0.1, 0); // Ground level
             
             this.scene.add(this.model);
             
-            // 2. Load and apply materials
+            // 2. Load and apply materials with forceful fallback
             mtlLoader.load('/An_Adventurous_Elven_Companion.mtl', (materials) => {
                 materials.preload();
-                const allMats = Object.values(materials.materials);
-                const defaultMat = allMats[0];
+                // Get the first material from the MTL file
+                let customMaterial = null;
+                const matValues = Object.values(materials.materials);
+                if (matValues.length > 0) {
+                    customMaterial = matValues[0];
+                }
 
                 this.model.traverse(c => {
                     if (c.isMesh) {
                         c.castShadow = true;
                         c.receiveShadow = true;
+                        c.frustumCulled = false; // Prevent culling issues
                         
-                        // Apply material
-                        if (c.material && c.material.name) {
-                            const mat = materials.create(c.material.name);
-                            if (mat) c.material = mat;
-                            else if (defaultMat) c.material = defaultMat;
-                        } else if (defaultMat) {
-                            c.material = defaultMat;
+                        // Force apply the loaded material if available
+                        if (customMaterial) {
+                            c.material = customMaterial;
+                        } else {
+                            // If no MTL material found, ensure we have a visible material
+                            if (!c.material) {
+                                c.material = new THREE.MeshStandardMaterial({ color: 0x888888 });
+                            }
                         }
                         
-                        if (c.material) c.material.side = THREE.DoubleSide;
+                        // Ensure visibility
+                        if (c.material) {
+                            c.material.side = THREE.DoubleSide;
+                            c.material.needsUpdate = true;
+                        }
                     }
                 });
+            }, undefined, (err) => {
+                 // If MTL fails, ensure meshes are still visible
+                 console.log("MTL failed, using default materials");
+                 this.model.traverse(c => {
+                    if (c.isMesh) {
+                        c.castShadow = true;
+                        c.receiveShadow = true;
+                        if (!c.material) c.material = new THREE.MeshStandardMaterial({ color: 0xaaaaaa });
+                    }
+                 });
             });
 
             // 3. Initialize Mixer
@@ -168,6 +203,8 @@ export class CharacterController {
             
         }, undefined, (err) => {
             console.error("Error loading FBX:", err);
+            // Re-add placeholder if loading failed
+            this._createPlaceholder();
         });
     }
 

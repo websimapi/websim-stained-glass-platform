@@ -24,8 +24,8 @@ export function createScene() {
     renderer.toneMappingExposure = 1.0;
 
     // 4. Lighting
-    // Ambient light - very dark, just enough to see non-emissive parts
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.1);
+    // Ambient light - Bright enough to ensure visibility of assets
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
     scene.add(ambientLight);
 
     // The stained glass platform IS the light source.
