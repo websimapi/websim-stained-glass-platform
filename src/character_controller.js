@@ -151,6 +151,7 @@ export class CharacterController {
             this._loadAnim('/inplace_jump (2).fbx', 'inplace_jump');
             this._loadAnim('/run_jump (2).fbx', 'run_jump');
             this._loadAnim('/walk.fbx', 'walk');
+            this._loadAnim('/idle.fbx', 'idle');
             
         }, undefined, (err) => {
             console.error("Error loading FBX:", err);
@@ -231,9 +232,11 @@ export class CharacterController {
         };
 
         const mtlLoader = new MTLLoader();
-        mtlLoader.setPath('/'); // Ensure textures are looked up in the root
+        
+        // Try loading MTL
         mtlLoader.load('/An_Adventurous_Elven_Companion.mtl', (materials) => {
             materials.preload();
+            console.log("MTL loaded", materials);
             loadOBJ(materials);
         }, undefined, (err) => {
             console.warn("MTL failed to load, loading OBJ with default material", err);
@@ -304,23 +307,18 @@ export class CharacterController {
             const isJumping = (jumpAction && jumpAction.isRunning()) || (runJumpAction && runJumpAction.isRunning());
 
             if (!isJumping && this.state.onGround) {
+                let animName = 'idle';
                 if (isMoving) {
-                    const animName = this.input.shift ? 'run' : 'walk';
-                    const clip = this.animations[animName];
-                    if (clip) {
-                        const action = this.mixer.clipAction(clip);
-                        if (this.currentAction !== action) {
-                            if (this.currentAction) this.currentAction.fadeOut(this.FADE_DURATION);
-                            this.currentAction = action;
-                            action.reset().fadeIn(this.FADE_DURATION).play();
-                        }
-                        action.timeScale = 1.0;
-                    }
-                } else {
-                    // Idle
-                    if (this.currentAction) {
-                        this.currentAction.fadeOut(this.FADE_DURATION);
-                        this.currentAction = null;
+                    animName = this.input.shift ? 'run' : 'walk';
+                }
+
+                const clip = this.animations[animName];
+                if (clip) {
+                    const action = this.mixer.clipAction(clip);
+                    if (this.currentAction !== action) {
+                        if (this.currentAction) this.currentAction.fadeOut(this.FADE_DURATION);
+                        this.currentAction = action;
+                        action.reset().fadeIn(this.FADE_DURATION).play();
                     }
                 }
             }
