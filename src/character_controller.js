@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
-import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
 
 export class CharacterController {
@@ -102,16 +101,15 @@ export class CharacterController {
             
             // Note: We don't set this.currentAction to jump because jump is one-shot.
             // Logic in update() will handle resuming run/idle after jump
-            
-            this.scene.add(new THREE.ArrowHelper(new THREE.Vector3(0,1,0), this.model.position, 1, 0xffff00));
         }
     }
 
     _loadAssets() {
         const fbxLoader = new FBXLoader();
+        const mtlLoader = new MTLLoader();
         
-        // 1. Load the "Run" FBX as the base container & animation source
-        fbxLoader.load('/run (2).fbx', (fbx) => {
+        // 1. Load the "Idle" FBX as the base container & animation source
+        fbxLoader.load('/idle.fbx', (fbx) => {
             if (this.placeholder) {
                 this.scene.remove(this.placeholder);
                 this.placeholder = null;
@@ -122,47 +120,54 @@ export class CharacterController {
             this.model.position.set(0, 0.1, 0); 
             
             this.scene.add(this.model);
+            
+            // 2. Load and apply materials
+            mtlLoader.load('/An_Adventurous_Elven_Companion.mtl', (materials) => {
+                materials.preload();
+                const allMats = Object.values(materials.materials);
+                const defaultMat = allMats[0];
 
-            // Hide any generic mesh inside the FBX so we can show the OBJ
-            // We do this immediately so we don't see the "dummy" character
-            this.model.traverse(c => {
-                if (c.isMesh) {
-                    c.visible = false;
-                    c.castShadow = false;
-                    c.receiveShadow = false;
-                }
+                this.model.traverse(c => {
+                    if (c.isMesh) {
+                        c.castShadow = true;
+                        c.receiveShadow = true;
+                        
+                        // Apply material
+                        if (c.material && c.material.name) {
+                            const mat = materials.create(c.material.name);
+                            if (mat) c.material = mat;
+                            else if (defaultMat) c.material = defaultMat;
+                        } else if (defaultMat) {
+                            c.material = defaultMat;
+                        }
+                        
+                        if (c.material) c.material.side = THREE.DoubleSide;
+                    }
+                });
             });
 
-            // Initialize Mixer
+            // 3. Initialize Mixer
             this.mixer = new THREE.AnimationMixer(this.model);
             
-            // Store the Run animation
+            // Set Idle
             if (fbx.animations.length > 0) {
                 const clip = fbx.animations[0];
-                clip.name = 'run';
-                this.animations['run'] = clip;
+                clip.name = 'idle';
+                this.animations['idle'] = clip;
+                
+                const action = this.mixer.clipAction(clip);
+                action.play();
+                this.currentAction = action;
             }
 
-            // Always attempt to load the OBJ character the user requested
-            // This ensures we see the correct model even if the FBX has a dummy mesh
-            this._loadFallbackOBJ();
-
-            // Load other animations
+            // 4. Load other animations
+            this._loadAnim('/run (2).fbx', 'run');
+            this._loadAnim('/walk.fbx', 'walk');
             this._loadAnim('/inplace_jump (2).fbx', 'inplace_jump');
             this._loadAnim('/run_jump (2).fbx', 'run_jump');
-            this._loadAnim('/walk.fbx', 'walk');
-            this._loadAnim('/idle.fbx', 'idle');
             
         }, undefined, (err) => {
             console.error("Error loading FBX:", err);
-            // Fallback if FBX fails completely
-            if (this.placeholder) {
-                 this.scene.remove(this.placeholder);
-                 this.placeholder = null;
-            }
-            this.model = new THREE.Group();
-            this.scene.add(this.model);
-            this._loadFallbackOBJ();
         });
     }
 
@@ -174,73 +179,6 @@ export class CharacterController {
                 clip.name = name;
                 this.animations[name] = clip;
             }
-        });
-    }
-
-    _loadFallbackOBJ() {
-        const loadOBJ = (materials) => {
-            const objLoader = new OBJLoader();
-            if (materials) {
-                objLoader.setMaterials(materials);
-            }
-            objLoader.load('/An_Adventurous_Elven_Companion.obj', (obj) => {
-                console.log("OBJ loaded successfully");
-                
-                // Process loaded mesh
-                obj.traverse((child) => {
-                    if (child.isMesh) {
-                        child.castShadow = true;
-                        child.receiveShadow = true;
-                        
-                        // Ensure it's visible even if materials are weird
-                        if (child.material) {
-                            child.material.side = THREE.DoubleSide;
-                        } else {
-                            child.material = new THREE.MeshStandardMaterial({ color: 0xcccccc });
-                        }
-                    }
-                });
-
-                // Auto-scale logic
-                const box = new THREE.Box3().setFromObject(obj);
-                const size = box.getSize(new THREE.Vector3());
-                const parentScale = this.model.scale.y || 1;
-                
-                if (size.y > 0) {
-                    const targetHeight = 1.8; // Target height in meters
-                    const scaleFactor = targetHeight / (size.y * parentScale);
-                    obj.scale.setScalar(scaleFactor);
-                    
-                    // Create a container to easily offset the mesh to feet-level
-                    const container = new THREE.Group();
-                    container.add(obj);
-                    
-                    // Calculate offsets to center the model and align feet to bottom
-                    const offsetY = -box.min.y * scaleFactor;
-                    const offsetX = -((box.min.x + box.max.x) / 2) * scaleFactor;
-                    const offsetZ = -((box.min.z + box.max.z) / 2) * scaleFactor;
-                    
-                    obj.position.set(offsetX, offsetY, offsetZ);
-                    
-                    this.model.add(container);
-                } else {
-                    this.model.add(obj);
-                }
-            }, 
-            undefined, 
-            (err) => console.error("Error loading OBJ:", err));
-        };
-
-        const mtlLoader = new MTLLoader();
-        
-        // Try loading MTL
-        mtlLoader.load('/An_Adventurous_Elven_Companion.mtl', (materials) => {
-            materials.preload();
-            console.log("MTL loaded", materials);
-            loadOBJ(materials);
-        }, undefined, (err) => {
-            console.warn("MTL failed to load, loading OBJ with default material", err);
-            loadOBJ(null);
         });
     }
 
