@@ -32,7 +32,7 @@ export class CharacterController {
         };
 
         // Configuration
-        this.WALK_SPEED = 4.0;
+        this.WALK_SPEED = 2.5;
         this.RUN_SPEED = 8.0;
         this.JUMP_FORCE = 6.0;
         this.GRAVITY = -20.0;
@@ -150,6 +150,7 @@ export class CharacterController {
             // Load other animations
             this._loadAnim('/inplace_jump (2).fbx', 'inplace_jump');
             this._loadAnim('/run_jump (2).fbx', 'run_jump');
+            this._loadAnim('/walk.fbx', 'walk');
             
         }, undefined, (err) => {
             console.error("Error loading FBX:", err);
@@ -230,6 +231,7 @@ export class CharacterController {
         };
 
         const mtlLoader = new MTLLoader();
+        mtlLoader.setPath('/'); // Ensure textures are looked up in the root
         mtlLoader.load('/An_Adventurous_Elven_Companion.mtl', (materials) => {
             materials.preload();
             loadOBJ(materials);
@@ -303,16 +305,16 @@ export class CharacterController {
 
             if (!isJumping && this.state.onGround) {
                 if (isMoving) {
-                    const runClip = this.animations['run'];
-                    if (runClip) {
-                        const action = this.mixer.clipAction(runClip);
+                    const animName = this.input.shift ? 'run' : 'walk';
+                    const clip = this.animations[animName];
+                    if (clip) {
+                        const action = this.mixer.clipAction(clip);
                         if (this.currentAction !== action) {
                             if (this.currentAction) this.currentAction.fadeOut(this.FADE_DURATION);
                             this.currentAction = action;
                             action.reset().fadeIn(this.FADE_DURATION).play();
                         }
-                        // Adjust speed based on Walk/Run input
-                        action.timeScale = this.input.shift ? 1.0 : 0.5;
+                        action.timeScale = 1.0;
                     }
                 } else {
                     // Idle
